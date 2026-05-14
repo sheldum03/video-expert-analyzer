@@ -145,6 +145,52 @@ output-directory/
 | `VIDEO_ANALYZER_BASE_URL` | API endpoint (default: Gemini) |
 | `VIDEO_ANALYZER_MODEL` | Model name (default: `gemini-2.0-flash`) |
 
+## 🔄 Workflow
+
+```
+┌─────────────────────────────────────────────────────────┐
+│         Phase 1: Data Processing Pipeline                │
+│           (pipeline_enhanced.py, automated)               │
+└─────────────────────────────────────────────────────────┘
+
+Step 1  📥 Download Video     → Detect source (Bilibili/YouTube/Douyin/Xiaohongshu/local) → video.mp4
+Step 2  🎵 Extract Audio      → FFmpeg separates audio → video.m4a
+Step 3  🎞️ Scene Detection     → scenedetect detect-content → scenes/*.mp4 (split by cuts)
+Step 4  🎤 Smart Subtitles    → 4-tier fallback: Bilibili API → Embedded → RapidOCR → FunASR
+Step 5  🖼️ Frame Extraction    → First frame per scene → frames/*.jpg
+Step 6  📊 Scoring Template   → scene_scores.json (all fields set to TODO)
+
+┌─────────────────────────────────────────────────────────┐
+│         Phase 2: AI Visual Scoring (choose one)          │
+├──────────────────────┬──────────────────────────────────┤
+│  🅰️ Agent Mode        │  🅱️ API Mode                     │
+│  (in IDE/Cursor)      │  (standalone CLI)                │
+│                      │                                  │
+│  Host AI views        │  Calls Gemini/Kimi etc.          │
+│  frames/*.jpg images  │  vision model API                │
+│  scores per frame     │  auto batch scoring              │
+│  No API Key needed    │  Requires API Key                │
+└──────────────────────┴──────────────────────────────────┘
+
+Per-scene scoring:
+  ├── 5D scores (1-10): Aesthetic / Credibility / Impact / Memorability / Fun
+  ├── Type classification: TYPE-A Hook / TYPE-B Narrative / TYPE-C Aesthetic / TYPE-D Commercial
+  ├── Dynamic weighted calculation (weights auto-adjust by scene type)
+  └── Selection: MUST KEEP (≥8.5) / USABLE (≥7.0) / DISCARD (<7.0)
+
+Batch protocol (mandatory when >10 scenes):
+  5-10 scenes per batch → view → score → write to JSON → sub-report → progress update
+  After all batches → coverage check (must = 100%) → final report
+
+┌─────────────────────────────────────────────────────────┐
+│         Phase 3: Output Generation                       │
+└─────────────────────────────────────────────────────────┘
+
+Step 7  🤖 Write Scores       → Update scene_scores.json
+Step 8  ⭐ Best Shot Selection → Copy MUST KEEP + USABLE to scenes/best_shots/
+Step 9  📄 Generate Report    → *_complete_analysis.md (rankings, detailed reviews, suggestions)
+```
+
 ## 📚 Theory Background
 
 Based on **Walter Murch's Six Rules**:
@@ -310,6 +356,52 @@ python3 scripts/download_douyin.py "<抖音链接>" ./video.mp4
 | `--setup` | 配置输出目录 |
 | `--scene-threshold` | 场景检测阈值 (默认: 27) |
 | `--best-threshold` | 精选阈值 (默认: 7.5) |
+
+## 🔄 工作流程
+
+```
+┌─────────────────────────────────────────────────────────┐
+│            第 1 阶段: 数据处理 Pipeline                    │
+│          (pipeline_enhanced.py 自动执行)                   │
+└─────────────────────────────────────────────────────────┘
+
+Step 1  📥 下载视频        → 检测来源(B站/YouTube/抖音/小红书/本地文件) → video.mp4
+Step 2  🎵 提取音频        → FFmpeg 从视频中分离 → video.m4a
+Step 3  🎞️ 场景检测        → scenedetect detect-content → scenes/*.mp4 (按镜头切分)
+Step 4  🎤 智能字幕提取    → 四级降级: B站API → 内嵌字幕 → RapidOCR → FunASR
+Step 5  🖼️ 帧提取          → 每个场景取第一帧 → frames/*.jpg
+Step 6  📊 生成评分模板    → scene_scores.json (所有字段为 TODO)
+
+┌─────────────────────────────────────────────────────────┐
+│          第 2 阶段: AI 视觉评分 (二选一)                   │
+├──────────────────────┬──────────────────────────────────┤
+│  🅰️ Agent 模式        │  🅱️ API 模式                     │
+│  (IDE/Cursor 内)      │  (独立 CLI)                      │
+│                      │                                  │
+│  宿主 AI 直接查看     │  调用 Gemini/Kimi 等              │
+│  frames/*.jpg 图片    │  视觉大模型 API                   │
+│  逐帧打分             │  自动批量评分                     │
+│  无需 API Key         │  需要 API Key                    │
+└──────────────────────┴──────────────────────────────────┘
+
+评分内容 (每个场景):
+  ├── 五维打分 (1-10): 美感 / 可信度 / 冲击力 / 记忆度 / 趣味度
+  ├── 场景分类: TYPE-A Hook / TYPE-B Narrative / TYPE-C Aesthetic / TYPE-D Commercial
+  ├── 动态加权计算 (根据类型自动调整各维度权重)
+  └── 筛选决策: MUST KEEP (≥8.5) / USABLE (≥7.0) / DISCARD (<7.0)
+
+分批协议 (>10 个场景时强制启用):
+  每批 5-10 个场景 → 查看 → 打分 → 写入JSON → 输出子报告 → 汇报进度
+  全部完成后 → 覆盖率校验 (必须=100%) → 汇总报告
+
+┌─────────────────────────────────────────────────────────┐
+│            第 3 阶段: 输出生成                             │
+└─────────────────────────────────────────────────────────┘
+
+Step 7  🤖 评分写入        → 更新 scene_scores.json
+Step 8  ⭐ 精选筛选        → 复制 MUST KEEP + USABLE 到 scenes/best_shots/
+Step 9  📄 生成报告        → *_complete_analysis.md (含排名、详评、建议)
+```
 
 ## 📚 理论背景
 
