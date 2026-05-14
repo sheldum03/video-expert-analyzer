@@ -318,27 +318,37 @@ class VideoAnalysisPipeline:
         self.extract_scenes = extract_scenes
         self.auto_select_best = auto_select_best
         self.best_threshold = best_threshold
+        self.is_local_file = Path(url).is_file()
 
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
-        # 提取视频 ID
-        self.video_id = self._extract_video_id(url)
-
-        # 获取视频信息（标题、作者等）
-        logger.info("\n📋 正在获取视频信息...")
-        self.video_info = get_video_info(url)
-
-        if self.video_info.get("success"):
-            logger.info(f"   标题: {self.video_info.get('title', 'N/A')[:60]}...")
-            logger.info(f"   作者: {self.video_info.get('uploader', 'N/A')}")
-
-            # 生成以标题命名的文件夹名
-            self.folder_name = generate_folder_name(self.video_info, self.video_id)
-            logger.info(f"   文件夹: {self.folder_name}")
-        else:
-            logger.warning("   ⚠️  无法获取视频信息，使用视频 ID 作为文件夹名")
+        if self.is_local_file:
+            # 本地文件：从文件名提取信息
+            local_path = Path(url).resolve()
+            self.video_id = sanitize_filename(local_path.stem) or f"video_{int(datetime.now().timestamp())}"
             self.folder_name = self.video_id
-            self.video_info = {"title": self.video_id, "uploader": ""}
+            self.video_info = {"title": local_path.stem, "uploader": "", "success": True}
+            self._local_video_path = local_path
+            logger.info(f"\n📋 检测到本地视频文件: {local_path.name}")
+        else:
+            # 提取视频 ID
+            self.video_id = self._extract_video_id(url)
+
+            # 获取视频信息（标题、作者等）
+            logger.info("\n📋 正在获取视频信息...")
+            self.video_info = get_video_info(url)
+
+            if self.video_info.get("success"):
+                logger.info(f"   标题: {self.video_info.get('title', 'N/A')[:60]}...")
+                logger.info(f"   作者: {self.video_info.get('uploader', 'N/A')}")
+
+                # 生成以标题命名的文件夹名
+                self.folder_name = generate_folder_name(self.video_info, self.video_id)
+                logger.info(f"   文件夹: {self.folder_name}")
+            else:
+                logger.warning("   ⚠️  无法获取视频信息，使用视频 ID 作为文件夹名")
+                self.folder_name = self.video_id
+                self.video_info = {"title": self.video_id, "uploader": ""}
 
         # 创建视频专属子目录（使用标题命名）
         self.video_output_dir = self.output_dir / self.folder_name
@@ -434,6 +444,17 @@ class VideoAnalysisPipeline:
         logger.info("\n📥 Step 1: Downloading video...")
         if self.video_path.exists():
             logger.warning(f"   ⚠️  Video already exists: {self.video_path}")
+            self.results["steps_completed"].append("download_video")
+            return
+
+        # 本地文件：复制到输出目录
+        if self.is_local_file:
+            import shutil
+            shutil.copy2(str(self._local_video_path), str(self.video_path))
+            logger.info(f"   ✅ 本地文件已复制到: {self.video_path}")
+            file_size = self.video_path.stat().st_size / (1024 * 1024)
+            self.results["video_path"] = str(self.video_path)
+            self.results["video_size_mb"] = round(file_size, 2)
             self.results["steps_completed"].append("download_video")
             return
 
