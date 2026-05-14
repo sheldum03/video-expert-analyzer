@@ -1,0 +1,18 @@
+# Core
+requests>=2.31.0,<3.0
+
+# Video processing
+yt-dlp>=2024.1.0
+scenedetect[opencv]>=0.6.4,<1.0
+
+# AI/ML (optional - only needed for local ASR)
+funasr>=1.1.0,<2.0
+modelscope>=1.20.0,<2.0
+torch>=2.1.0,<3.0
+torchaudio>=2.1.0,<3.0
+
+# OCR
+rapidocr-onnxruntime>=1.3.20,<2.0
+
+# API clients (optional - only needed for API mode)
+openai>=1.0.0,<3.0
